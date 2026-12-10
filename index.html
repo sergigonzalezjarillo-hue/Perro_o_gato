@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Detector IA: Perro o Gato</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest"></script>
+</head>
+<body>
+  <main class="contenedorPrincipal">
+    <h1>Detector IA: Perro o Gato</h1>
+
+    <div class="marcoVisor">
+      <video id="videoCamara" autoplay playsinline muted></video>
+      <img id="imagenPrevia" alt="Vista previa" hidden />
+      <div class="guiaEncuadre"></div>
+    </div>
+
+    <div class="grupoControles">
+      <button id="botonCambiarCamara" type="button">Cambiar cámara</button>
+      <label for="entradaFoto" class="botonSecundario">Probar foto</label>
+      <input type="file" id="entradaFoto" accept="image/*" hidden />
+      <button id="botonReanudar" type="button" hidden>Volver a cámara</button>
+    </div>
+
+    <section class="tarjetaResultado">
+      <p id="veredictoTexto" class="veredicto">Cargando modelo de IA...</p>
+
+      <div class="filaBarra">
+        <span>🐱 Gato</span>
+        <div class="barraFondo">
+          <div id="barraGato" class="barraRelleno gato"></div>
+        </div>
+        <span id="porcentajeGato">0%</span>
+      </div>
+
+      <div class="filaBarra">
+        <span>🐶 Perro</span>
+        <div class="barraFondo">
+          <div id="barraPerro" class="barraRelleno perro"></div>
+        </div>
+        <span id="porcentajePerro">0%</span>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
