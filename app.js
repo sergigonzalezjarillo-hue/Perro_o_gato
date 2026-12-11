@@ -8,9 +8,11 @@ const contenedorBarras = document.getElementById("contenedorBarras");
 
 const TAMANO_MODELO = 128;
 const UMBRAL_CONFIANZA = 0.45;
+const UMBRAL_HUMANO = 0.40;
 const VENTANA_SUAVIZADO = 4;
 
-const CLASES = [
+// Solo estas 8 categorías se dibujan como barras en pantalla (índices 0..7)
+const CLASES_ANIMALES = [
   { nombre: "Perro", emoji: "🐶", etiqueta: "Es un PERRO" },
   { nombre: "Gato", emoji: "🐱", etiqueta: "Es un GATO" },
   { nombre: "Ave", emoji: "🐦", etiqueta: "Es un AVE" },
@@ -19,6 +21,17 @@ const CLASES = [
   { nombre: "Roedor / Conejo", emoji: "🐰", etiqueta: "Es un ROEDOR / CONEJO" },
   { nombre: "Mamífero grande", emoji: "🐴", etiqueta: "Es un MAMÍFERO GRANDE" },
   { nombre: "Insecto / Arácnido", emoji: "🦋", etiqueta: "Es un INSECTO / ARÁCNIDO" }
+];
+
+// La 9.ª neurona (índice 8) detecta personas sin aparecer en la lista de animales
+const INDICE_HUMANO = 8;
+const TOTAL_SALIDAS = 9;
+
+const FRASES_HUMANO = [
+  "🙈 ¡No hagas el tonto, que sé que es un humano!",
+  "🧑 Buen intento, pero eso es una persona, no un bicho...",
+  "🕵️‍♂️ Detector anti-troleos: ¡eso es un humano!",
+  "🚫 Animal no encontrado... ¡deja de enfocar a gente!"
 ];
 
 const lienzoCaptura = document.createElement("canvas");
@@ -32,11 +45,12 @@ let usarCamaraTrasera = true;
 let modoCamaraActivo = true;
 let historialPredicciones = [];
 let urlImagenActual = null;
+let fraseHumanaActiva = null;
 const elementosBarras = [];
 
 function construirPanelBarras() {
   contenedorBarras.innerHTML = "";
-  CLASES.forEach((clase) => {
+  CLASES_ANIMALES.forEach((clase) => {
     const fila = document.createElement("div");
     fila.className = "filaClase";
 
@@ -74,7 +88,7 @@ async function iniciarAplicacion() {
   }
 
   try {
-    modeloNeuronal = await tf.loadLayersModel("./modelo_web/model.json?v=3");
+    modeloNeuronal = await tf.loadLayersModel("./modelo_web/model.json?v=4");
   } catch (error) {
     veredictoTexto.textContent = "Error al cargar ./modelo_web/model.json";
     console.error(error);
@@ -94,6 +108,7 @@ async function iniciarAplicacion() {
 async function encenderCamara() {
   detenerStreamActual();
   historialPredicciones = [];
+  fraseHumanaActiva = null;
 
   const restricciones = {
     video: { facingMode: usarCamaraTrasera ? "environment" : "user" },
@@ -127,9 +142,9 @@ function calcularPromedioSuavizado(probabilidadesActuales) {
     historialPredicciones.shift();
   }
 
-  const promedios = new Array(CLASES.length).fill(0);
+  const promedios = new Array(TOTAL_SALIDAS).fill(0);
   for (const muestra of historialPredicciones) {
-    for (let i = 0; i < CLASES.length; i++) {
+    for (let i = 0; i < TOTAL_SALIDAS; i++) {
       promedios[i] += muestra[i];
     }
   }
@@ -147,20 +162,33 @@ function actualizarInterfaz(probabilidadesRaw) {
   }
 
   const probMaxima = probabilidades[indiceGanador];
-  const hayGanadorClaro = probMaxima >= UMBRAL_CONFIANZA;
+  const esHumano = indiceGanador === INDICE_HUMANO && probMaxima >= UMBRAL_HUMANO;
+  const hayAnimalClaro = !esHumano && probMaxima >= UMBRAL_CONFIANZA;
 
-  CLASES.forEach((_, i) => {
+  // Actualizamos solo las 8 barras visibles de animales
+  CLASES_ANIMALES.forEach((_, i) => {
     const pct = (probabilidades[i] * 100).toFixed(1);
     const { fila, relleno, spanPorcentaje } = elementosBarras[i];
     relleno.style.width = `${pct}%`;
     spanPorcentaje.textContent = `${pct}%`;
-    fila.classList.toggle("ganadora", hayGanadorClaro && i === indiceGanador);
+    fila.classList.toggle("ganadora", hayAnimalClaro && i === indiceGanador);
   });
 
-  if (!hayGanadorClaro) {
+  if (esHumano) {
+    if (!fraseHumanaActiva) {
+      const indiceAleatorio = Math.floor(Math.random() * FRASES_HUMANO.length);
+      fraseHumanaActiva = FRASES_HUMANO[indiceAleatorio];
+    }
+    veredictoTexto.textContent = fraseHumanaActiva;
+    return;
+  }
+
+  fraseHumanaActiva = null;
+
+  if (!hayAnimalClaro) {
     veredictoTexto.textContent = "🤔 No lo tengo claro...";
   } else {
-    const ganadora = CLASES[indiceGanador];
+    const ganadora = CLASES_ANIMALES[indiceGanador];
     const pctGanador = (probMaxima * 100).toFixed(1);
     veredictoTexto.textContent = `${ganadora.emoji} ${ganadora.etiqueta} (${pctGanador}%)`;
   }
@@ -214,6 +242,7 @@ entradaFoto.addEventListener("change", (evento) => {
 
   modoCamaraActivo = false;
   historialPredicciones = [];
+  fraseHumanaActiva = null;
   detenerStreamActual();
 
   videoCamara.hidden = true;
