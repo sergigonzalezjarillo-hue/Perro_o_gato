@@ -30,7 +30,7 @@ const TOTAL_SALIDAS = 9;
 const FRASES_HUMANO = [
   "🙈 ¡No hagas el tonto, que sé que es un humano!",
   "🧑 Buen intento, pero eso es una persona, no un bicho...",
-  "🕵️‍♂️ Detector anti-troleos: ¡eso es un humano!",
+  "Es un humano!!!!",
   "🚫 Animal no encontrado... ¡deja de enfocar a gente!"
 ];
 
