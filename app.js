@@ -31,6 +31,7 @@ let streamActual = null;
 let usarCamaraTrasera = true;
 let modoCamaraActivo = true;
 let historialPredicciones = [];
+let urlImagenActual = null;
 const elementosBarras = [];
 
 function construirPanelBarras() {
@@ -113,6 +114,7 @@ function detenerStreamActual() {
   if (!streamActual) return;
   streamActual.getTracks().forEach((pista) => pista.stop());
   streamActual = null;
+  videoCamara.srcObject = null;
 }
 
 function calcularPromedioSuavizado(probabilidadesActuales) {
@@ -213,11 +215,21 @@ entradaFoto.addEventListener("change", (evento) => {
   modoCamaraActivo = false;
   historialPredicciones = [];
   detenerStreamActual();
-  videoCamara.hidden = true;
-  imagenPrevia.hidden = false;
-  botonReanudar.hidden = false;
 
-  const urlTemporal = URL.createObjectURL(archivo);
+  videoCamara.hidden = true;
+  videoCamara.style.display = "none";
+
+  imagenPrevia.hidden = false;
+  imagenPrevia.style.display = "block";
+
+  botonReanudar.hidden = false;
+  botonReanudar.style.display = "flex";
+
+  if (urlImagenActual) {
+    URL.revokeObjectURL(urlImagenActual);
+  }
+  urlImagenActual = URL.createObjectURL(archivo);
+
   imagenPrevia.onload = async () => {
     const lado = Math.min(imagenPrevia.naturalWidth, imagenPrevia.naturalHeight);
     const origenX = (imagenPrevia.naturalWidth - lado) / 2;
@@ -225,16 +237,29 @@ entradaFoto.addEventListener("change", (evento) => {
 
     contextoCaptura.drawImage(imagenPrevia, origenX, origenY, lado, lado, 0, 0, TAMANO_MODELO, TAMANO_MODELO);
     await predecirDesdeLienzo();
-    URL.revokeObjectURL(urlTemporal);
   };
-  imagenPrevia.src = urlTemporal;
+
+  imagenPrevia.src = urlImagenActual;
 });
 
 botonReanudar.addEventListener("click", async () => {
   entradaFoto.value = "";
+
+  if (urlImagenActual) {
+    URL.revokeObjectURL(urlImagenActual);
+    urlImagenActual = null;
+  }
+
+  imagenPrevia.removeAttribute("src");
   imagenPrevia.hidden = true;
+  imagenPrevia.style.display = "none";
+
   botonReanudar.hidden = true;
+  botonReanudar.style.display = "none";
+
   videoCamara.hidden = false;
+  videoCamara.style.display = "block";
+
   modoCamaraActivo = true;
   await encenderCamara();
 });
