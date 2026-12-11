@@ -10,9 +10,11 @@ const porcentajeGato = document.getElementById("porcentajeGato");
 const barraPerro = document.getElementById("barraPerro");
 const porcentajePerro = document.getElementById("porcentajePerro");
 
+const TAMANO_MODELO = 128;
+
 const lienzoCaptura = document.createElement("canvas");
-lienzoCaptura.width = 100;
-lienzoCaptura.height = 100;
+lienzoCaptura.width = TAMANO_MODELO;
+lienzoCaptura.height = TAMANO_MODELO;
 const contextoCaptura = lienzoCaptura.getContext("2d");
 
 let modeloNeuronal = null;
@@ -83,7 +85,8 @@ async function predecirDesdeLienzo() {
   const tensorEntrada = tf.tidy(() => {
     return tf.browser.fromPixels(lienzoCaptura)
       .toFloat()
-      .div(255.0)
+      .div(127.5)
+      .sub(1.0)
       .expandDims(0);
   });
 
@@ -104,7 +107,7 @@ async function buclePrediccion() {
     const origenX = (ancho - lado) / 2;
     const origenY = (alto - lado) / 2;
 
-    contextoCaptura.drawImage(videoCamara, origenX, origenY, lado, lado, 0, 0, 100, 100);
+    contextoCaptura.drawImage(videoCamara, origenX, origenY, lado, lado, 0, 0, TAMANO_MODELO, TAMANO_MODELO);
     await predecirDesdeLienzo();
   }
 
@@ -134,7 +137,7 @@ entradaFoto.addEventListener("change", (evento) => {
     const origenX = (imagenPrevia.naturalWidth - lado) / 2;
     const origenY = (imagenPrevia.naturalHeight - lado) / 2;
 
-    contextoCaptura.drawImage(imagenPrevia, origenX, origenY, lado, lado, 0, 0, 100, 100);
+    contextoCaptura.drawImage(imagenPrevia, origenX, origenY, lado, lado, 0, 0, TAMANO_MODELO, TAMANO_MODELO);
     await predecirDesdeLienzo();
     URL.revokeObjectURL(urlTemporal);
   };
