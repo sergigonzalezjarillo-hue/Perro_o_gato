@@ -9,7 +9,7 @@
 
 Aplicación web de visión artificial que analiza en tiempo real el vídeo de la cámara del móvil (o fotografías subidas) para clasificar si lo que está enfocando es un **perro** o un **gato**. Toda la red neuronal se ejecuta **100 % en el navegador del usuario** mediante TensorFlow.js, sin servidores backend ni APIs externas.
 
-🚀 **[Probar aplicación en vivo](https://sergigonzalezjarillo-hue.github.io/Detector_Perros_Gatos/)**
+🚀 **[Probar aplicación en vivo](https://sergigonzalezjarillo-hue.github.io/Perro_o_gato/)**
 
 ---
 
