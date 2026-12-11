@@ -9,7 +9,7 @@
 
 Aplicación web de visión artificial que analiza en tiempo real el vídeo de la cámara del móvil (o fotografías subidas) para clasificar si lo que está enfocando es un **perro** o un **gato**. Toda la red neuronal se ejecuta **100 % en el navegador del usuario** mediante TensorFlow.js, sin servidores backend ni APIs externas.
 
-🚀 **[Probar aplicación en vivo](https://sergigonzalezjarillo-hue.github.io/Perro_o_gato/)**
+🚀 **[Probar aplicación en vivo](https://sergigonzalezjarillo-hue.github.io/Detector_Perros_Gatos/)**
 
 ---
 
@@ -24,13 +24,13 @@ Aplicación web de visión artificial que analiza en tiempo real el vídeo de la
 
 ## 🧠 Arquitectura y funcionamiento técnico
 
-1. **Entrenamiento del modelo (Python + TensorFlow/Keras):**
-   - Red Neuronal Convolucional (CNN) de **4 bloques convolucionales** (`Conv2D` + `MaxPooling2D`), regularización `Dropout(0.5)` y capa final binaria con activación `sigmoid` (`0` = Gato, `1` = Perro).
-   - Entrenada en Google Colab con **~25.000 imágenes reales a color (`100×100×3` RGB)** aplicando *Data Augmentation* (volteo horizontal aleatorio y variación de brillo) para mejorar la respuesta ante distintas condiciones de iluminación.
+1. **Entrenamiento mediante Transfer Learning (Python + TensorFlow/Keras):**
+   - Base convolucional **MobileNetV2** preentrenada con ImageNet (congelada como extractor de características), seguida de `GlobalAveragePooling2D`, regularización `Dropout(0.3)` y capa final binaria con activación `sigmoid` (`0` = Gato, `1` = Perro).
+   - Entrenada en Google Colab con el dataset **Oxford-IIIT Pets** (**7.390 imágenes de 37 razas** de perros y gatos a `128×128×3` RGB) aplicando *Data Augmentation* (volteo horizontal aleatorio y variación de brillo).
 
 2. **Captura de vídeo y preprocesado en cliente (JavaScript):**
    - Acceso al hardware de cámara mediante `navigator.mediaDevices.getUserMedia` (`facingMode: "environment"` / `"user"`).
-   - Recorte cuadrado centrado de cada fotograma a `100×100` px para mantener la proporción original antes de convertirlo en el tensor `[1, 100, 100, 3]`.
+   - Recorte cuadrado centrado de cada fotograma a `128×128` px y normalización de píxeles al rango `[-1, 1]` antes de construir el tensor `[1, 128, 128, 3]`.
 
 3. **Bucle de inferencia y gestión de memoria (TensorFlow.js):**
    - Ejecución sincronizada con el refresco de pantalla mediante `requestAnimationFrame` y liberación automática de tensores en GPU con `tf.tidy()` en cada fotograma.
@@ -42,8 +42,8 @@ Aplicación web de visión artificial que analiza en tiempo real el vídeo de la
 ```text
 Detector_Perros_Gatos/
 ├── modelo_web/
-│   ├── model.json              # Arquitectura CNN exportada
-│   └── group1-shard1of1.bin    # Pesos binarios entrenados en float32
+│   ├── model.json              # Arquitectura MobileNetV2 exportada
+│   └── group1-shard1of1.bin    # Pesos binarios en float32
 ├── index.html                  # Visor de cámara, controles y barras de resultado
 ├── styles.css                  # Diseño mobile-first y guía visual de encuadre
 ├── app.js                      # Gestión de cámara, preprocesado e inferencia
