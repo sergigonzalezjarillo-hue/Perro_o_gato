@@ -1,0 +1,242 @@
+const videoCamara = document.getElementById("videoCamara");
+const imagenPrevia = document.getElementById("imagenPrevia");
+const veredictoTexto = document.getElementById("veredictoTexto");
+const botonCambiarCamara = document.getElementById("botonCambiarCamara");
+const botonReanudar = document.getElementById("botonReanudar");
+const entradaFoto = document.getElementById("entradaFoto");
+const contenedorBarras = document.getElementById("contenedorBarras");
+
+const TAMANO_MODELO = 128;
+const UMBRAL_CONFIANZA = 0.45;
+const VENTANA_SUAVIZADO = 4;
+
+const CLASES = [
+  { nombre: "Perro", emoji: "🐶", etiqueta: "Es un PERRO" },
+  { nombre: "Gato", emoji: "🐱", etiqueta: "Es un GATO" },
+  { nombre: "Ave", emoji: "🐦", etiqueta: "Es un AVE" },
+  { nombre: "Pez", emoji: "🐠", etiqueta: "Es un PEZ" },
+  { nombre: "Reptil", emoji: "🦎", etiqueta: "Es un REPTIL" },
+  { nombre: "Roedor / Conejo", emoji: "🐰", etiqueta: "Es un ROEDOR / CONEJO" },
+  { nombre: "Mamífero grande", emoji: "🐴", etiqueta: "Es un MAMÍFERO GRANDE" },
+  { nombre: "Insecto / Arácnido", emoji: "🦋", etiqueta: "Es un INSECTO / ARÁCNIDO" }
+];
+
+const lienzoCaptura = document.createElement("canvas");
+lienzoCaptura.width = TAMANO_MODELO;
+lienzoCaptura.height = TAMANO_MODELO;
+const contextoCaptura = lienzoCaptura.getContext("2d", { willReadFrequently: true });
+
+let modeloNeuronal = null;
+let streamActual = null;
+let usarCamaraTrasera = true;
+let modoCamaraActivo = true;
+let historialPredicciones = [];
+const elementosBarras = [];
+
+function construirPanelBarras() {
+  contenedorBarras.innerHTML = "";
+  CLASES.forEach((clase) => {
+    const fila = document.createElement("div");
+    fila.className = "filaClase";
+
+    const cabecera = document.createElement("div");
+    cabecera.className = "etiquetaClase";
+
+    const spanNombre = document.createElement("span");
+    spanNombre.textContent = `${clase.emoji} ${clase.nombre}`;
+
+    const spanPorcentaje = document.createElement("span");
+    spanPorcentaje.textContent = "0.0%";
+
+    cabecera.append(spanNombre, spanPorcentaje);
+
+    const pista = document.createElement("div");
+    pista.className = "pistaBarra";
+
+    const relleno = document.createElement("div");
+    relleno.className = "rellenoBarra";
+
+    pista.appendChild(relleno);
+    fila.append(cabecera, pista);
+    contenedorBarras.appendChild(fila);
+
+    elementosBarras.push({ fila, relleno, spanPorcentaje });
+  });
+}
+
+async function iniciarAplicacion() {
+  construirPanelBarras();
+
+  if (typeof tf === "undefined") {
+    veredictoTexto.textContent = "Error: TensorFlow.js no ha cargado";
+    return;
+  }
+
+  try {
+    modeloNeuronal = await tf.loadLayersModel("./modelo_web/model.json?v=3");
+  } catch (error) {
+    veredictoTexto.textContent = "Error al cargar ./modelo_web/model.json";
+    console.error(error);
+    return;
+  }
+
+  try {
+    veredictoTexto.textContent = "Iniciando cámara...";
+    await encenderCamara();
+    buclePrediccion();
+  } catch (error) {
+    veredictoTexto.textContent = "Sin cámara detectada (usa 'Probar foto')";
+    console.warn(error);
+  }
+}
+
+async function encenderCamara() {
+  detenerStreamActual();
+  historialPredicciones = [];
+
+  const restricciones = {
+    video: { facingMode: usarCamaraTrasera ? "environment" : "user" },
+    audio: false
+  };
+
+  try {
+    streamActual = await navigator.mediaDevices.getUserMedia(restricciones);
+  } catch {
+    streamActual = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+  }
+
+  videoCamara.srcObject = streamActual;
+  await videoCamara.play();
+}
+
+function detenerStreamActual() {
+  if (!streamActual) return;
+  streamActual.getTracks().forEach((pista) => pista.stop());
+  streamActual = null;
+}
+
+function calcularPromedioSuavizado(probabilidadesActuales) {
+  if (!modoCamaraActivo) {
+    return Array.from(probabilidadesActuales);
+  }
+
+  historialPredicciones.push(Array.from(probabilidadesActuales));
+  if (historialPredicciones.length > VENTANA_SUAVIZADO) {
+    historialPredicciones.shift();
+  }
+
+  const promedios = new Array(CLASES.length).fill(0);
+  for (const muestra of historialPredicciones) {
+    for (let i = 0; i < CLASES.length; i++) {
+      promedios[i] += muestra[i];
+    }
+  }
+  return promedios.map((suma) => suma / historialPredicciones.length);
+}
+
+function actualizarInterfaz(probabilidadesRaw) {
+  const probabilidades = calcularPromedioSuavizado(probabilidadesRaw);
+
+  let indiceGanador = 0;
+  for (let i = 1; i < probabilidades.length; i++) {
+    if (probabilidades[i] > probabilidades[indiceGanador]) {
+      indiceGanador = i;
+    }
+  }
+
+  const probMaxima = probabilidades[indiceGanador];
+  const hayGanadorClaro = probMaxima >= UMBRAL_CONFIANZA;
+
+  CLASES.forEach((_, i) => {
+    const pct = (probabilidades[i] * 100).toFixed(1);
+    const { fila, relleno, spanPorcentaje } = elementosBarras[i];
+    relleno.style.width = `${pct}%`;
+    spanPorcentaje.textContent = `${pct}%`;
+    fila.classList.toggle("ganadora", hayGanadorClaro && i === indiceGanador);
+  });
+
+  if (!hayGanadorClaro) {
+    veredictoTexto.textContent = "🤔 No lo tengo claro...";
+  } else {
+    const ganadora = CLASES[indiceGanador];
+    const pctGanador = (probMaxima * 100).toFixed(1);
+    veredictoTexto.textContent = `${ganadora.emoji} ${ganadora.etiqueta} (${pctGanador}%)`;
+  }
+}
+
+async function predecirDesdeLienzo() {
+  if (!modeloNeuronal) return;
+
+  const tensorEntrada = tf.tidy(() => {
+    return tf.browser.fromPixels(lienzoCaptura)
+      .toFloat()
+      .div(127.5)
+      .sub(1.0)
+      .expandDims(0);
+  });
+
+  const prediccion = modeloNeuronal.predict(tensorEntrada);
+  const datos = await prediccion.data();
+
+  tensorEntrada.dispose();
+  prediccion.dispose();
+
+  actualizarInterfaz(datos);
+}
+
+async function buclePrediccion() {
+  if (modoCamaraActivo && videoCamara.readyState >= 2) {
+    const ancho = videoCamara.videoWidth;
+    const alto = videoCamara.videoHeight;
+    const lado = Math.min(ancho, alto);
+    const origenX = (ancho - lado) / 2;
+    const origenY = (alto - lado) / 2;
+
+    contextoCaptura.drawImage(videoCamara, origenX, origenY, lado, lado, 0, 0, TAMANO_MODELO, TAMANO_MODELO);
+    await predecirDesdeLienzo();
+  }
+
+  requestAnimationFrame(buclePrediccion);
+}
+
+botonCambiarCamara.addEventListener("click", async () => {
+  usarCamaraTrasera = !usarCamaraTrasera;
+  if (modoCamaraActivo) {
+    await encenderCamara();
+  }
+});
+
+entradaFoto.addEventListener("change", (evento) => {
+  const archivo = evento.target.files[0];
+  if (!archivo) return;
+
+  modoCamaraActivo = false;
+  historialPredicciones = [];
+  detenerStreamActual();
+  videoCamara.hidden = true;
+  imagenPrevia.hidden = false;
+  botonReanudar.hidden = false;
+
+  const urlTemporal = URL.createObjectURL(archivo);
+  imagenPrevia.onload = async () => {
+    const lado = Math.min(imagenPrevia.naturalWidth, imagenPrevia.naturalHeight);
+    const origenX = (imagenPrevia.naturalWidth - lado) / 2;
+    const origenY = (imagenPrevia.naturalHeight - lado) / 2;
+
+    contextoCaptura.drawImage(imagenPrevia, origenX, origenY, lado, lado, 0, 0, TAMANO_MODELO, TAMANO_MODELO);
+    await predecirDesdeLienzo();
+    URL.revokeObjectURL(urlTemporal);
+  };
+  imagenPrevia.src = urlTemporal;
+});
+
+botonReanudar.addEventListener("click", async () => {
+  entradaFoto.value = "";
+  imagenPrevia.hidden = true;
+  botonReanudar.hidden = true;
+  videoCamara.hidden = false;
+  modoCamaraActivo = true;
+  await encenderCamara();
+});
+
+iniciarAplicacion();
