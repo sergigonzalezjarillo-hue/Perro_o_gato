@@ -4,38 +4,90 @@ const veredictoTexto = document.getElementById("veredictoTexto");
 const botonCambiarCamara = document.getElementById("botonCambiarCamara");
 const botonReanudar = document.getElementById("botonReanudar");
 const entradaFoto = document.getElementById("entradaFoto");
-
-const barraGato = document.getElementById("barraGato");
-const porcentajeGato = document.getElementById("porcentajeGato");
-const barraPerro = document.getElementById("barraPerro");
-const porcentajePerro = document.getElementById("porcentajePerro");
+const contenedorBarras = document.getElementById("contenedorBarras");
 
 const TAMANO_MODELO = 128;
+const UMBRAL_CONFIANZA = 0.45;
+const VENTANA_SUAVIZADO = 4;
+
+const CLASES = [
+  { nombre: "Perro", emoji: "🐶", etiqueta: "Es un PERRO" },
+  { nombre: "Gato", emoji: "🐱", etiqueta: "Es un GATO" },
+  { nombre: "Ave", emoji: "🐦", etiqueta: "Es un AVE" },
+  { nombre: "Pez", emoji: "🐠", etiqueta: "Es un PEZ" },
+  { nombre: "Reptil", emoji: "🦎", etiqueta: "Es un REPTIL" },
+  { nombre: "Roedor / Conejo", emoji: "🐰", etiqueta: "Es un ROEDOR / CONEJO" },
+  { nombre: "Mamífero grande", emoji: "🐴", etiqueta: "Es un MAMÍFERO GRANDE" },
+  { nombre: "Insecto / Arácnido", emoji: "🦋", etiqueta: "Es un INSECTO / ARÁCNIDO" }
+];
 
 const lienzoCaptura = document.createElement("canvas");
 lienzoCaptura.width = TAMANO_MODELO;
 lienzoCaptura.height = TAMANO_MODELO;
-const contextoCaptura = lienzoCaptura.getContext("2d");
+const contextoCaptura = lienzoCaptura.getContext("2d", { willReadFrequently: true });
 
 let modeloNeuronal = null;
 let streamActual = null;
 let usarCamaraTrasera = true;
 let modoCamaraActivo = true;
+let historialPredicciones = [];
+const elementosBarras = [];
+
+function construirPanelBarras() {
+  contenedorBarras.innerHTML = "";
+  CLASES.forEach((clase) => {
+    const fila = document.createElement("div");
+    fila.className = "filaClase";
+
+    const cabecera = document.createElement("div");
+    cabecera.className = "etiquetaClase";
+
+    const spanNombre = document.createElement("span");
+    spanNombre.textContent = `${clase.emoji} ${clase.nombre}`;
+
+    const spanPorcentaje = document.createElement("span");
+    spanPorcentaje.textContent = "0.0%";
+
+    cabecera.append(spanNombre, spanPorcentaje);
+
+    const pista = document.createElement("div");
+    pista.className = "pistaBarra";
+
+    const relleno = document.createElement("div");
+    relleno.className = "rellenoBarra";
+
+    pista.appendChild(relleno);
+    fila.append(cabecera, pista);
+    contenedorBarras.appendChild(fila);
+
+    elementosBarras.push({ fila, relleno, spanPorcentaje });
+  });
+}
 
 async function iniciarAplicacion() {
+  construirPanelBarras();
+
   try {
     modeloNeuronal = await tf.loadLayersModel("./modelo_web/model.json");
+  } catch (error) {
+    veredictoTexto.textContent = "Error al cargar el modelo de IA";
+    console.error(error);
+    return;
+  }
+
+  try {
     veredictoTexto.textContent = "Iniciando cámara...";
     await encenderCamara();
     buclePrediccion();
   } catch (error) {
-    veredictoTexto.textContent = "Error al cargar el modelo de IA";
-    console.error(error);
+    veredictoTexto.textContent = "Sin acceso a cámara (usa 'Probar foto')";
+    console.warn(error);
   }
 }
 
 async function encenderCamara() {
   detenerStreamActual();
+  historialPredicciones = [];
 
   const restricciones = {
     video: { facingMode: usarCamaraTrasera ? "environment" : "user" },
@@ -58,24 +110,52 @@ function detenerStreamActual() {
   streamActual = null;
 }
 
-function actualizarInterfaz(probPerro) {
-  const probGato = 1 - probPerro;
-  const pctGato = (probGato * 100).toFixed(1);
-  const pctPerro = (probPerro * 100).toFixed(1);
+function calcularPromedioSuavizado(probabilidadesActuales) {
+  if (!modoCamaraActivo) {
+    return Array.from(probabilidadesActuales);
+  }
 
-  barraGato.style.width = `${pctGato}%`;
-  porcentajeGato.textContent = `${pctGato}%`;
+  historialPredicciones.push(Array.from(probabilidadesActuales));
+  if (historialPredicciones.length > VENTANA_SUAVIZADO) {
+    historialPredicciones.shift();
+  }
 
-  barraPerro.style.width = `${pctPerro}%`;
-  porcentajePerro.textContent = `${pctPerro}%`;
+  const promedios = new Array(CLASES.length).fill(0);
+  for (const muestra of historialPredicciones) {
+    for (let i = 0; i < CLASES.length; i++) {
+      promedios[i] += muestra[i];
+    }
+  }
+  return promedios.map((suma) => suma / historialPredicciones.length);
+}
 
-  const confianzaMaxima = Math.max(probGato, probPerro);
-  if (confianzaMaxima < 0.65) {
+function actualizarInterfaz(probabilidadesRaw) {
+  const probabilidades = calcularPromedioSuavizado(probabilidadesRaw);
+
+  let indiceGanador = 0;
+  for (let i = 1; i < probabilidades.length; i++) {
+    if (probabilidades[i] > probabilidades[indiceGanador]) {
+      indiceGanador = i;
+    }
+  }
+
+  const probMaxima = probabilidades[indiceGanador];
+  const hayGanadorClaro = probMaxima >= UMBRAL_CONFIANZA;
+
+  CLASES.forEach((_, i) => {
+    const pct = (probabilidades[i] * 100).toFixed(1);
+    const { fila, relleno, spanPorcentaje } = elementosBarras[i];
+    relleno.style.width = `${pct}%`;
+    spanPorcentaje.textContent = `${pct}%`;
+    fila.classList.toggle("ganadora", hayGanadorClaro && i === indiceGanador);
+  });
+
+  if (!hayGanadorClaro) {
     veredictoTexto.textContent = "🤔 No lo tengo claro...";
-  } else if (probPerro >= 0.5) {
-    veredictoTexto.textContent = `🐶 Es un PERRO (${pctPerro}%)`;
   } else {
-    veredictoTexto.textContent = `🐱 Es un GATO (${pctGato}%)`;
+    const ganadora = CLASES[indiceGanador];
+    const pctGanador = (probMaxima * 100).toFixed(1);
+    veredictoTexto.textContent = `${ganadora.emoji} ${ganadora.etiqueta} (${pctGanador}%)`;
   }
 }
 
@@ -96,7 +176,7 @@ async function predecirDesdeLienzo() {
   tensorEntrada.dispose();
   prediccion.dispose();
 
-  actualizarInterfaz(datos[0]);
+  actualizarInterfaz(datos);
 }
 
 async function buclePrediccion() {
@@ -126,6 +206,7 @@ entradaFoto.addEventListener("change", (evento) => {
   if (!archivo) return;
 
   modoCamaraActivo = false;
+  historialPredicciones = [];
   detenerStreamActual();
   videoCamara.hidden = true;
   imagenPrevia.hidden = false;

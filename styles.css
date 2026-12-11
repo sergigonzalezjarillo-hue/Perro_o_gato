@@ -6,37 +6,44 @@
 
 body {
   font-family: system-ui, -apple-system, sans-serif;
-  background-color: #121212;
-  color: #f5f5f5;
+  background: #0f172a;
+  color: #f8fafc;
   min-height: 100vh;
   display: flex;
   justify-content: center;
-  align-items: center;
+  padding: 1rem;
 }
 
 .contenedorPrincipal {
   width: 100%;
-  max-width: 460px;
-  padding: 20px;
+  max-width: 440px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 18px;
+  gap: 0.9rem;
 }
 
-h1 {
-  font-size: 22px;
+.cabecera {
   text-align: center;
 }
 
-.marcoVisor {
+.cabecera h1 {
+  font-size: 1.35rem;
+}
+
+.cabecera p {
+  font-size: 0.85rem;
+  color: #94a3b8;
+  margin-top: 0.2rem;
+}
+
+.visorContenedor {
   position: relative;
   width: 100%;
   aspect-ratio: 1 / 1;
-  background-color: #000000;
-  border: 2px solid #3f3f46;
+  background: #1e293b;
   border-radius: 16px;
   overflow: hidden;
+  border: 2px solid #334155;
 }
 
 #videoCamara,
@@ -47,107 +54,102 @@ h1 {
   display: block;
 }
 
-#imagenPrevia[hidden] {
-  display: none;
-}
-
 .guiaEncuadre {
   position: absolute;
-  inset: 14%;
-  border: 2px dashed rgba(255, 255, 255, 0.35);
-  border-radius: 12px;
+  inset: 12%;
+  border: 2px dashed rgba(255, 255, 255, 0.45);
+  border-radius: 14px;
   pointer-events: none;
 }
 
-.grupoControles {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-  width: 100%;
+.panelVeredicto {
+  background: #1e293b;
+  padding: 0.75rem;
+  border-radius: 12px;
+  text-align: center;
+  border: 1px solid #334155;
 }
 
-button,
-.botonSecundario {
-  padding: 10px 16px;
-  font-size: 14px;
-  font-weight: 600;
+.panelVeredicto h2 {
+  font-size: 1.15rem;
+  color: #38bdf8;
+}
+
+.controles {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.controles button,
+.botonSubir {
+  flex: 1;
+  min-width: 120px;
+  background: #2563eb;
+  color: #ffffff;
   border: none;
   border-radius: 10px;
+  padding: 0.65rem 0.8rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: center;
   cursor: pointer;
-  user-select: none;
-  transition: opacity 0.15s ease;
 }
 
-button:hover,
-.botonSecundario:hover {
-  opacity: 0.9;
-}
-
-#botonCambiarCamara {
-  background-color: #3b82f6;
-  color: #ffffff;
-}
-
-.botonSecundario {
-  background-color: #27272a;
-  color: #f5f5f5;
-  border: 1px solid #3f3f46;
+.controles button:hover,
+.botonSubir:hover {
+  background: #1d4ed8;
 }
 
 #botonReanudar {
-  background-color: #22c55e;
-  color: #052e16;
+  background: #059669;
 }
 
-#botonReanudar[hidden] {
-  display: none;
-}
-
-.tarjetaResultado {
-  width: 100%;
-  background-color: #18181b;
-  border: 1px solid #27272a;
+.panelBarras {
+  background: #1e293b;
+  padding: 0.85rem;
   border-radius: 14px;
-  padding: 16px;
+  border: 1px solid #334155;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 0.55rem;
 }
 
-.veredicto {
-  font-size: 22px;
-  font-weight: 800;
-  text-align: center;
-  min-height: 30px;
+.filaClase {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  opacity: 0.75;
+  transition: opacity 0.15s ease;
 }
 
-.filaBarra {
-  display: grid;
-  grid-template-columns: 76px 1fr 46px;
-  align-items: center;
-  gap: 10px;
-  font-size: 15px;
+.filaClase.ganadora {
+  opacity: 1;
+}
+
+.etiquetaClase {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
   font-weight: 600;
 }
 
-.barraFondo {
-  height: 12px;
-  background-color: #27272a;
+.pistaBarra {
+  width: 100%;
+  height: 8px;
+  background: #0f172a;
   border-radius: 999px;
   overflow: hidden;
 }
 
-.barraRelleno {
+.rellenoBarra {
   height: 100%;
   width: 0%;
-  transition: width 0.15s ease;
+  background: #38bdf8;
+  border-radius: 999px;
+  transition: width 0.12s ease-out;
 }
 
-.barraRelleno.gato {
-  background-color: #f59e0b;
-}
-
-.barraRelleno.perro {
-  background-color: #22c55e;
+.filaClase.ganadora .rellenoBarra {
+  background: #22c55e;
 }
