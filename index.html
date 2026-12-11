@@ -3,48 +3,39 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Detector IA: Perro o Gato</title>
-  <link rel="stylesheet" href="styles.css" />
-  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest"></script>
+  <title>Detector IA de Animales en Tiempo Real</title>
+  <link rel="stylesheet" href="styles.css?v=2" />
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
 </head>
 <body>
   <main class="contenedorPrincipal">
-    <h1>Detector IA: Perro o Gato</h1>
+    <header class="cabecera">
+      <h1>🐾 Detector IA de Animales</h1>
+      <p>8 categorías · 100 % en tu navegador con MobileNetV2</p>
+    </header>
 
-    <div class="marcoVisor">
+    <section class="visorContenedor">
       <video id="videoCamara" autoplay playsinline muted></video>
       <img id="imagenPrevia" alt="Vista previa" hidden />
       <div class="guiaEncuadre"></div>
-    </div>
-
-    <div class="grupoControles">
-      <button id="botonCambiarCamara" type="button">Cambiar cámara</button>
-      <label for="entradaFoto" class="botonSecundario">Probar foto</label>
-      <input type="file" id="entradaFoto" accept="image/*" hidden />
-      <button id="botonReanudar" type="button" hidden>Volver a cámara</button>
-    </div>
-
-    <section class="tarjetaResultado">
-      <p id="veredictoTexto" class="veredicto">Cargando modelo de IA...</p>
-
-      <div class="filaBarra">
-        <span>🐱 Gato</span>
-        <div class="barraFondo">
-          <div id="barraGato" class="barraRelleno gato"></div>
-        </div>
-        <span id="porcentajeGato">0%</span>
-      </div>
-
-      <div class="filaBarra">
-        <span>🐶 Perro</span>
-        <div class="barraFondo">
-          <div id="barraPerro" class="barraRelleno perro"></div>
-        </div>
-        <span id="porcentajePerro">0%</span>
-      </div>
     </section>
+
+    <section class="panelVeredicto">
+      <h2 id="veredictoTexto">Cargando red neuronal...</h2>
+    </section>
+
+    <section class="controles">
+      <button id="botonCambiarCamara" type="button">🔄 Cambiar cámara</button>
+      <label class="botonSubir">
+        🖼️ Probar foto
+        <input id="entradaFoto" type="file" accept="image/*" hidden />
+      </label>
+      <button id="botonReanudar" type="button" hidden>📹 Volver a cámara</button>
+    </section>
+
+    <section id="contenedorBarras" class="panelBarras"></section>
   </main>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=2"></script>
 </body>
 </html>
